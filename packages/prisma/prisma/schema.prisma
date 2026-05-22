@@ -45,6 +45,19 @@ enum AttendeeStatus {
   CANCELLED
 }
 
+enum OrderStatus {
+  PENDING
+  COMPLETED
+  FAILED
+  CANCELLED
+}
+
+enum TicketStatus {
+  VALID
+  USED
+  CANCELLED
+}
+
 // ── Models ───────────────────────────────────────────────────────────────────
 
 model User {
@@ -65,6 +78,8 @@ model User {
   // Relations
   organizedEvents Event[]         @relation("EventOrganizer")
   attendances     EventAttendee[]
+  orders          Order[]
+  tickets         Ticket[]
 
   @@map("users")
 }
@@ -107,6 +122,8 @@ model Event {
   organizerId String
   organizer   User            @relation("EventOrganizer", fields: [organizerId], references: [id])
   attendees   EventAttendee[]
+  orders      Order[]
+  tickets     Ticket[]
 
   @@index([organizerId])
   @@index([startDate])
@@ -144,4 +161,58 @@ model Session {
 
   @@index([userId])
   @@map("sessions")
+}
+
+model Order {
+  id          String      @id @default(cuid())
+  quantity    Int
+  totalAmount Decimal     @db.Decimal(10, 2)
+  currency    String      @default("USD")
+  status      OrderStatus @default(PENDING)
+
+  // Payment reference (from Paystack)
+  paymentReference String?  @unique
+  paymentChannel   String?
+  paidAt           DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  userId  String
+  user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  eventId String
+  event   Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  tickets Ticket[]
+
+  @@index([userId])
+  @@index([eventId])
+  @@index([paymentReference])
+  @@map("orders")
+}
+
+model Ticket {
+  id     String       @id @default(cuid())
+  code   String       @unique
+  status TicketStatus @default(VALID)
+
+  validatedAt DateTime?
+  validatedBy String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  orderId String
+  order   Order  @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  userId  String
+  user    User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  eventId String
+  event   Event  @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  @@index([orderId])
+  @@index([userId])
+  @@index([eventId])
+  @@index([code])
+  @@map("tickets")
 }

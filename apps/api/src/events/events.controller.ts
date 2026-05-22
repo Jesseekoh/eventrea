@@ -102,43 +102,6 @@ export class EventsController {
 
   // ── Attendee routes ──────────────────────────────────────────────────────────
 
-  @ApiOperation({ summary: 'Register for an event' })
-  @ApiCookieAuth()
-  @ApiParam({ name: 'id', description: 'Event ID' })
-  @ApiResponse({
-    status: 201,
-    description: 'Successfully registered for the event',
-  })
-  @ApiResponse({
-    status: 400,
-    description: 'Event not published or at full capacity',
-  })
-  @ApiResponse({ status: 401, description: 'Not authenticated' })
-  @ApiResponse({
-    status: 409,
-    description: 'Already registered for this event',
-  })
-  @UseGuards(JwtAuthGuard)
-  @Post(':id/register')
-  register(@Param('id') id: string, @CurrentUser() user: JwtUser) {
-    return this.eventsService.register(id, user.sub);
-  }
-
-  @ApiOperation({ summary: 'Cancel registration for an event' })
-  @ApiCookieAuth()
-  @ApiParam({ name: 'id', description: 'Event ID' })
-  @ApiResponse({
-    status: 200,
-    description: 'Registration cancelled successfully',
-  })
-  @ApiResponse({ status: 401, description: 'Not authenticated' })
-  @ApiResponse({ status: 404, description: 'Registration not found' })
-  @UseGuards(JwtAuthGuard)
-  @Delete(':id/register')
-  cancelRegistration(@Param('id') id: string, @CurrentUser() user: JwtUser) {
-    return this.eventsService.cancelRegistration(id, user.sub);
-  }
-
   @ApiOperation({
     summary: 'Get attendees for an event (organizer/admin only)',
   })

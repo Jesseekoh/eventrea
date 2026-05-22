@@ -1,6 +1,4 @@
 import {
-  BadRequestException,
-  ConflictException,
   ForbiddenException,
   Injectable,
   NotFoundException,
@@ -90,8 +88,6 @@ export class EventsService {
     const sortOrder = query.sortOrder || 'desc';
     return { [sortBy]: sortOrder };
   }
-
-  // ── CRUD ─────────────────────────────────────────────────────────────────────
 
   async create(userId: string, role: Role, dto: CreateEventDto) {
     // Only ORGANIZER or ADMIN can publish directly
@@ -342,61 +338,6 @@ export class EventsService {
   }
 
   // ── Attendees ────────────────────────────────────────────────────────────────
-
-  async register(eventId: string, userId: string) {
-    const event = await this.findOne(eventId);
-
-    if (event.status !== EventStatus.PUBLISHED) {
-      throw new BadRequestException(
-        'Can only register for published events',
-      );
-    }
-
-    // Check capacity
-    if (event.capacity !== null) {
-      const attendeeCount = await this.prisma.eventAttendee.count({
-        where: { eventId, status: 'REGISTERED' },
-      });
-      if (attendeeCount >= event.capacity) {
-        throw new BadRequestException('Event is at full capacity');
-      }
-    }
-
-    // Check for existing registration
-    const existing = await this.prisma.eventAttendee.findUnique({
-      where: { userId_eventId: { userId, eventId } },
-    });
-
-    if (existing) {
-      if (existing.status === 'CANCELLED') {
-        // Re-register
-        return this.prisma.eventAttendee.update({
-          where: { id: existing.id },
-          data: { status: 'REGISTERED' },
-        });
-      }
-      throw new ConflictException('Already registered for this event');
-    }
-
-    return this.prisma.eventAttendee.create({
-      data: { userId, eventId },
-    });
-  }
-
-  async cancelRegistration(eventId: string, userId: string) {
-    const attendee = await this.prisma.eventAttendee.findUnique({
-      where: { userId_eventId: { userId, eventId } },
-    });
-
-    if (!attendee || attendee.status === 'CANCELLED') {
-      throw new NotFoundException('Registration not found');
-    }
-
-    return this.prisma.eventAttendee.update({
-      where: { id: attendee.id },
-      data: { status: 'CANCELLED' },
-    });
-  }
 
   async getAttendees(eventId: string, userId: string, role: Role) {
     const event = await this.findOne(eventId);

@@ -1,4 +1,4 @@
-import { Controller, Get, UseGuards } from '@nestjs/common';
+import { Controller, Get, Post, UseGuards } from '@nestjs/common';
 import { JwtAuthGuard } from 'src/auth/guards/jwt-auth.guard';
 import {
   CurrentUser,
@@ -28,5 +28,28 @@ export class UsersController {
   @Get('me')
   getProfile(@CurrentUser() user: JwtUser) {
     return this.usersService.findUser({ email: user.email });
+  }
+
+  @ApiOperation({
+    summary: 'Upgrade current user to organizer role',
+    description:
+      'Allows an authenticated user with a verified email to become an event organizer. ' +
+      'Organizers can create, publish, and manage events.',
+  })
+  @ApiCookieAuth()
+  @ApiResponse({
+    status: 200,
+    description: 'User role upgraded to organizer successfully',
+  })
+  @ApiResponse({ status: 400, description: 'Already an organizer or admin' })
+  @ApiResponse({ status: 401, description: 'Not authenticated' })
+  @ApiResponse({
+    status: 403,
+    description: 'Email not verified',
+  })
+  @UseGuards(JwtAuthGuard)
+  @Post('become-organizer')
+  becomeOrganizer(@CurrentUser() user: JwtUser) {
+    return this.usersService.becomeOrganizer(user.sub);
   }
 }

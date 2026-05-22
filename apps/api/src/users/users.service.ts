@@ -1,10 +1,51 @@
-import { Injectable } from '@nestjs/common';
+import {
+  BadRequestException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { CreateUserDto, UpdateUserDto } from './dto';
-import { Prisma, User } from '@eventrea/prisma';
+import { Prisma, Role, User } from '@eventrea/prisma';
+
 @Injectable()
 export class UsersService {
   constructor(private readonly prisma: PrismaService) {}
+
+  /**
+   * Upgrade a USER to ORGANIZER role.
+   * Requires verified email and current role to be USER.
+   */
+  async becomeOrganizer(userId: string): Promise<User> {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+    });
+
+    if (!user) {
+      throw new NotFoundException('User not found');
+    }
+
+    if (user.role === Role.ORGANIZER) {
+      throw new BadRequestException('You are already an organizer');
+    }
+
+    if (user.role === Role.ADMIN) {
+      throw new BadRequestException(
+        'Admin accounts cannot be changed to organizer',
+      );
+    }
+
+    if (!user.emailVerified) {
+      throw new ForbiddenException(
+        'You must verify your email before becoming an organizer',
+      );
+    }
+
+    return this.prisma.user.update({
+      where: { id: userId },
+      data: { role: Role.ORGANIZER },
+    });
+  }
 
   async findUser(
     userWhereUniqueInput: Prisma.UserWhereUniqueInput,
