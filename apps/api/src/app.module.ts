@@ -5,6 +5,9 @@ import { AuthModule } from './auth/auth.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { UsersModule } from './users/users.module';
 import { EventsModule } from './events/events.module';
+import { OrdersModule } from './orders/orders.module';
+import { PaymentsModule } from './payments/payments.module';
+import { TicketsModule } from './tickets/tickets.module';
 import { ConfigModule } from '@nestjs/config';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { APP_GUARD } from '@nestjs/core';
@@ -18,6 +21,9 @@ import { APP_GUARD } from '@nestjs/core';
     AuthModule,
     UsersModule,
     EventsModule,
+    OrdersModule,
+    PaymentsModule,
+    TicketsModule,
     ConfigModule.forRoot({
       isGlobal: true,
     }),
