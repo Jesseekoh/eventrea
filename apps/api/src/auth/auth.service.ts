@@ -1,4 +1,10 @@
-import { ConflictException, Injectable } from '@nestjs/common';
+import {
+  ConflictException,
+  ForbiddenException,
+  Injectable,
+  BadRequestException,
+  NotFoundException,
+} from '@nestjs/common';
 import { UsersService } from 'src/users/users.service';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { SignInDTO } from './dto/signin.dto';
@@ -7,9 +13,11 @@ import { SignUpDTO } from './dto/signup.dto';
 import { JwtService } from '@nestjs/jwt';
 import { User } from '@eventrea/prisma';
 import { ConfigService } from '@nestjs/config';
+import { NotificationService } from 'src/notification/notification.service';
 @Injectable()
 export class AuthService {
   constructor(
+    private readonly notificationService: NotificationService,
     private readonly userService: UsersService,
     private readonly jwtService: JwtService,
     private readonly configService: ConfigService,
@@ -19,6 +27,12 @@ export class AuthService {
   async validateUser(email: string, pass: string) {
     const user = await this.userService.findUser({ email });
     if (user && (await argon2.verify(user.password, pass))) {
+      if (!user.emailVerified) {
+        throw new ForbiddenException(
+          'Please verify your email before logging in. Check your inbox for the verification link.',
+        );
+      }
+
       const { password, ...result } = user;
 
       return result;
@@ -139,6 +153,88 @@ export class AuthService {
 
     return tokens;
   }
+
+  // ── Email Verification ──────────────────────────────────────────────────────
+
+  private generateEmailVerificationToken(
+    userId: string,
+    email: string,
+  ): Promise<string> {
+    return this.jwtService.signAsync(
+      { sub: userId, email, purpose: 'email-verification' },
+      {
+        expiresIn: '24h',
+        secret: this.configService.getOrThrow<string>(
+          'JWT_EMAIL_VERIFICATION_SECRET',
+        ),
+      },
+    );
+  }
+
+  async verifyEmail(token: string) {
+    let payload: { sub: string; email: string; purpose: string };
+
+    try {
+      payload = await this.jwtService.verifyAsync(token, {
+        secret: this.configService.getOrThrow<string>(
+          'JWT_EMAIL_VERIFICATION_SECRET',
+        ),
+      });
+    } catch {
+      throw new BadRequestException(
+        'Invalid or expired verification link. Please request a new one.',
+      );
+    }
+
+    if (payload.purpose !== 'email-verification') {
+      throw new BadRequestException('Invalid verification token.');
+    }
+
+    const user = await this.userService.findUser({ id: payload.sub });
+
+    if (!user) {
+      throw new NotFoundException('User not found.');
+    }
+
+    if (user.emailVerified) {
+      return { message: 'Email is already verified.' };
+    }
+
+    await this.userService.updateUser({
+      where: { id: user.id },
+      data: { emailVerified: true },
+    });
+
+    return { message: 'Email verified successfully.' };
+  }
+
+  async resendVerificationEmail(email: string) {
+    const user = await this.userService.findUser({ email });
+
+    if (!user) {
+      // Return a generic message to prevent email enumeration
+      return {
+        message:
+          'If an account with that email exists, a verification link has been sent.',
+      };
+    }
+
+    if (user.emailVerified) {
+      return { message: 'Email is already verified.' };
+    }
+
+    const token = await this.generateEmailVerificationToken(
+      user.id,
+      user.email,
+    );
+    await this.notificationService.sendVerificationEmail(user.email, token);
+
+    return {
+      message:
+        'If an account with that email exists, a verification link has been sent.',
+    };
+  }
+
   async signUp(signUpDto: SignUpDTO) {
     const existingUser = await this.userService.findUser({
       email: signUpDto.email,
@@ -158,7 +254,17 @@ export class AuthService {
       phone: signUpDto.phone,
     });
 
+    const token = await this.generateEmailVerificationToken(
+      user.id,
+      user.email,
+    );
+    await this.notificationService.sendVerificationEmail(user.email, token);
+
     const { password, ...result } = user;
-    return result;
+    return {
+      ...result,
+      message:
+        'Account created successfully. Please check your email to verify your account.',
+    };
   }
 }

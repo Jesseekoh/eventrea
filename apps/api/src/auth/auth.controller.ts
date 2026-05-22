@@ -11,6 +11,8 @@ import {
 import { type FastifyReply } from 'fastify';
 import { AuthService } from './auth.service';
 import { SignUpDTO } from './dto/signup.dto';
+import { VerifyEmailDTO } from './dto/verify-email.dto';
+import { ResendVerificationDTO } from './dto/resend-verification.dto';
 import { LocalAuthGuard } from './guards/local-auth.guard';
 import { JwtAuthGuard } from './guards/jwt-auth.guard';
 import { JwtRefreshGuard } from './guards/jwt-refresh.guard';
@@ -148,5 +150,20 @@ export class AuthController {
   @Post('register')
   signUp(@Body() signUpDto: SignUpDTO) {
     return this.authService.signUp(signUpDto);
+  }
+
+  @ApiOperation({ summary: 'Verify email address using the token from the verification email' })
+  @ApiResponse({ status: 200, description: 'Email verified successfully' })
+  @ApiResponse({ status: 400, description: 'Invalid or expired verification token' })
+  @Post('verify-email')
+  verifyEmail(@Body() verifyEmailDto: VerifyEmailDTO) {
+    return this.authService.verifyEmail(verifyEmailDto.token);
+  }
+
+  @ApiOperation({ summary: 'Resend the email verification link' })
+  @ApiResponse({ status: 200, description: 'Verification email resent if account exists' })
+  @Post('resend-verification')
+  resendVerification(@Body() resendDto: ResendVerificationDTO) {
+    return this.authService.resendVerificationEmail(resendDto.email);
   }
 }
