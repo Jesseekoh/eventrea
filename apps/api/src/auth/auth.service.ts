@@ -258,6 +258,7 @@ export class AuthService {
       user.id,
       user.email,
     );
+    console.log(token);
     await this.notificationService.sendVerificationEmail(user.email, token);
 
     const { password, ...result } = user;

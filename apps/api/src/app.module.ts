@@ -11,9 +11,34 @@ import { BullModule } from '@nestjs/bullmq';
 import { PaymentModule } from './payment/payment.module';
 import { TicketsModule } from './tickets/tickets.module';
 import { OrdersModule } from './orders/orders.module';
+import { LoggerModule } from 'nestjs-pino';
 
 @Module({
   imports: [
+    ConfigModule.forRoot({
+      isGlobal: true,
+    }),
+    LoggerModule.forRootAsync({
+      imports: [ConfigModule],
+      useFactory: (configService: ConfigService) => ({
+        pinoHttp: {
+          transport:
+            configService.get<string>('NODE_ENV') === 'production'
+              ? undefined
+              : {
+                  target: 'pino-pretty',
+                  options: {
+                    singleLine: true,
+                  },
+                },
+          level:
+            configService.get<string>('NODE_ENV') === 'production'
+              ? 'info'
+              : 'debug',
+        },
+      }),
+      inject: [ConfigService],
+    }),
     BullModule.forRootAsync({
       imports: [ConfigModule],
       useFactory: (configService: ConfigService) => ({
@@ -28,9 +53,7 @@ import { OrdersModule } from './orders/orders.module';
     AuthModule,
     UsersModule,
     EventsModule,
-    ConfigModule.forRoot({
-      isGlobal: true,
-    }),
+
     NotificationModule,
     PaymentModule,
     TicketsModule,
